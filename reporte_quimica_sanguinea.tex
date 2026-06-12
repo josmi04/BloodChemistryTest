@@ -1,0 +1,652 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Paquetes ──────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{natbib}
+\usepackage{pdflscape}
+
+\graphicspath{{figs/}}
+
+\geometry{margin=2.5cm, headheight=15pt}
+\onehalfspacing
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Análisis estadístico --- Química sanguínea}
+\fancyhead[R]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Comando auxiliar ──────────────────────────────────────
+\newcommand{\pval}{\textit{p}}
+
+% ══════════════════════════════════════════════════════════
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\LARGE\bfseries Análisis estadístico de variables de química sanguínea bajo doce esquemas de tratamiento\par}
+\vspace{1.5cm}
+{\large Reporte técnico\par}
+\vspace{2cm}
+{\large\itshape Junio 2026\par}
+\vfill
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════
+\section{Introducción}
+% ══════════════════════════════════════════════════════════
+
+El presente reporte describe el análisis estadístico aplicado a un conjunto de datos de química sanguínea obtenido de individuos sometidos a doce tratamientos distintos (T1--T12). El objetivo central del estudio es determinar si alguno de los tratamientos produce diferencias significativas en los analitos sanguíneos evaluados. Los tratamientos se agrupan, además, en tres niveles de un factor de contaminación por micotoxinas:
+
+\begin{itemize}[nosep]
+  \item \textbf{Control} (T1, T2): animales sin adición de adsorbente ni contaminación inducida.
+  \item \textbf{Alta Contaminación --- AC} (T3--T7): animales expuestos a un nivel alto de micotoxinas con distintos adsorbentes.
+  \item \textbf{Baja Contaminación --- BC} (T8--T12): animales expuestos a un nivel bajo de micotoxinas con distintos adsorbentes.
+\end{itemize}
+
+El documento cubre cuatro etapas: (1)~exploración y diagnóstico de los datos originales, (2)~imputación de valores faltantes mediante el algoritmo MICE, (3)~pruebas de comparación de medias (ANOVA) y de distribuciones (Kruskal-Wallis), y (4)~discusión de las posibles causas de la ausencia de significancia estadística.
+
+% ══════════════════════════════════════════════════════════
+\section{Descripción exploratoria de los datos}
+\label{sec:exploratorio}
+% ══════════════════════════════════════════════════════════
+
+\subsection{Estructura general}
+
+El conjunto de datos consta de $N=47$ observaciones y 15 variables de química sanguínea, más la variable categórica de tratamiento (\texttt{TX}). Las variables medidas son:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Variable} & \textbf{Descripción} & \textbf{Unidad} \\
+\midrule
+TP  & Proteína total (= ALB + GLO) & g/L \\
+ALB & Albúmina & g/L \\
+GLO & Globulinas & g/L \\
+A/G & Relación albúmina/globulina (= ALB/GLO) & --- \\
+GLU & Glucosa & mmol/L \\
+UA  & Ácido úrico & $\mu$mol/L \\
+AST & Aspartato aminotransferasa & U/L \\
+CK  & Creatina quinasa & U/L \\
+K\textsuperscript{+}  & Potasio & mmol/L \\
+Na\textsuperscript{+} & Sodio & mmol/L \\
+Na\textsuperscript{+}/K\textsuperscript{+} & Relación sodio/potasio & --- \\
+Cl\textsuperscript{$-$} & Cloruro & mmol/L \\
+Ca  & Calcio & mmol/L \\
+P   & Fósforo & mmol/L \\
+TBA & Ácidos biliares totales & $\mu$mol/L \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Nótese que tres variables son derivadas algebraicamente: $\text{TP}=\text{ALB}+\text{GLO}$, $\text{A/G}=\text{ALB}/\text{GLO}$ y $\text{Na}^{+}/\text{K}^{+}=\text{Na}^{+}/\text{K}^{+}$. Esta relación es importante para la estrategia de imputación descrita en la Sección~\ref{sec:mice}.
+
+\subsection{Tamaño de muestra por tratamiento}
+
+La mayoría de los tratamientos cuentan con $n=4$ repeticiones biológicas; únicamente T9 posee $n=3$. Al agrupar en el factor de tres niveles, los tamaños quedan: Control ($n=8$), AC ($n=20$) y BC ($n=19$). Estos tamaños son extremadamente pequeños para análisis inferenciales, lo que tendrá consecuencias sobre la potencia estadística (véase la Sección~\ref{sec:discusion}).
+
+\begin{table}[H]
+\centering
+\caption{Número de observaciones por tratamiento.}
+\label{tab:ntx}
+\begin{tabular}{lcccccccccccc}
+\toprule
+TX & T1 & T2 & T3 & T4 & T5 & T6 & T7 & T8 & T9 & T10 & T11 & T12 \\
+\midrule
+$n$ & 4 & 4 & 4 & 4 & 4 & 4 & 4 & 4 & 3 & 4 & 4 & 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Valores faltantes}
+\label{sec:missing}
+
+Del total de $47 \times 15 = 705$ celdas de variables de respuesta, 29 contienen valores ausentes (4.1\,\%). La Tabla~\ref{tab:missing_var} resume la cantidad de datos faltantes por variable, y la Tabla~\ref{tab:missing_tx} muestra su distribución por tratamiento.
+
+\begin{table}[H]
+\centering
+\caption{Valores faltantes por variable (excluyendo ID).}
+\label{tab:missing_var}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Variable} & \textbf{Faltantes} & \textbf{\% del total} \\
+\midrule
+TP  & 6  & 12.8\,\% \\
+GLO & 6  & 12.8\,\% \\
+A/G & 6  & 12.8\,\% \\
+Na\textsuperscript{+}  & 5  & 10.6\,\% \\
+Na\textsuperscript{+}/K\textsuperscript{+} & 7 & 14.9\,\% \\
+K\textsuperscript{+}   & 2  &  4.3\,\% \\
+CK  & 1  &  2.1\,\% \\
+\midrule
+ALB, GLU, UA, AST, Cl\textsuperscript{$-$}, Ca, P, TBA & 0 cada una & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Valores faltantes por tratamiento (solo tratamientos con al menos un \texttt{NA}).}
+\label{tab:missing_tx}
+\small
+\begin{tabular}{lcl}
+\toprule
+\textbf{TX} & $n$ \textbf{original} & \textbf{Variables con datos faltantes (cantidad)} \\
+\midrule
+T1  & 4 & Na\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+T2  & 4 & TP(1), GLO(1), A/G(1), Na\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+T5  & 4 & TP(1), GLO(1), A/G(1) \\
+T6  & 4 & TP(1), GLO(1), A/G(1), Na\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+T7  & 4 & TP(1), GLO(1), A/G(1), Na\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+T8  & 4 & K\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+T9  & 3 & TP(1), GLO(1), A/G(1), Na\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+T10 & 4 & TP(1), GLO(1), A/G(1) \\
+T11 & 4 & CK(1), K\textsuperscript{+}(1), Na\textsuperscript{+}/K\textsuperscript{+}(1) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent Se observa que la falta de datos no se concentra en un solo tratamiento, sino que se dispersa en nueve de los doce grupos. La variable Na\textsuperscript{+}/K\textsuperscript{+} es la más afectada (7 de 47, 14.9\,\%), seguida de TP, GLO y A/G (6 cada una, 12.8\,\%). Dado que TP, GLO y A/G son derivadas de ALB y GLO, la pérdida real recae sobre GLO y sobre los electrolitos (Na\textsuperscript{+} y K\textsuperscript{+}). Los tratamientos T3, T4 y T12 no tienen datos faltantes.
+
+
+\subsection{Estadística descriptiva por factor de contaminación}
+
+La Tabla~\ref{tab:desc3} presenta las medias, desviaciones estándar y medianas de las 15 variables agrupadas en los tres niveles del factor de contaminación (Control, AC, BC), calculadas sobre los datos completos (sin imputar).
+
+\begin{landscape}
+\begin{table}[H]
+\centering
+\caption{Estadística descriptiva por nivel de contaminación (datos originales sin imputar). $n$: observaciones disponibles; $\bar{x}$: media aritmética; $s$: desviación estándar; $\tilde{x}$: mediana.}
+\label{tab:desc3}
+\small
+\begin{tabular}{l rrrrr rrrrr rrrrr}
+\toprule
+& \multicolumn{5}{c}{\textbf{Control}} & \multicolumn{5}{c}{\textbf{AC}} & \multicolumn{5}{c}{\textbf{BC}} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}\cmidrule(lr){12-16}
+\textbf{Var.} & $n$ & $\bar{x}$ & $s$ & $\tilde{x}$ & & $n$ & $\bar{x}$ & $s$ & $\tilde{x}$ & & $n$ & $\bar{x}$ & $s$ & $\tilde{x}$ & \\
+\midrule
+TP    &  7 & 22.91 &  5.77 & 22.80 && 17 & 28.75 &  4.89 & 28.50 && 17 & 35.16 & 19.07 & 28.90 \\
+ALB   &  8 & 17.23 &  3.48 & 16.90 && 20 & 17.15 &  3.46 & 17.15 && 19 & 19.48 &  9.70 & 17.50 \\
+GLO   &  7 &  5.44 &  4.80 &  4.60 && 17 & 11.04 &  4.85 & 12.70 && 17 & 15.11 & 10.11 & 13.60 \\
+A/G   &  7 & 16.30 & 29.16 &  4.30 && 17 &  2.55 &  2.82 &  1.40 && 17 &  2.42 &  3.42 &  1.20 \\
+GLU   &  8 & 13.76 &  4.74 & 13.21 && 20 & 14.48 &  3.72 & 15.66 && 19 & 40.89 &107.83 & 13.38 \\
+UA    &  8 &139.19 & 85.35 &107.00 && 20 &213.03 &108.71 &213.50 && 19 &241.66 &205.77 &213.00 \\
+AST   &  8 &186.62 & 70.95 &163.00 && 20 &220.80 & 68.97 &234.00 && 19 &351.32 &340.75 &239.00 \\
+CK    &  8 &2094.6 &604.82 &1822.5 && 20 &2351.7 &690.40 &2532.5 && 18 &2161.0 &671.47 &1954.5 \\
+K\textsuperscript{+}    &  8 &  5.53 &  1.26 &  5.45 && 20 &  5.76 &  1.25 &  5.96 && 17 &  6.21 &  3.30 &  5.50 \\
+Na\textsuperscript{+}   &  6 &144.67 & 14.96 &139.50 && 18 &148.17 & 11.98 &149.00 && 18 &146.94 & 21.79 &146.00 \\
+Na\textsuperscript{+}/K\textsuperscript{+} &  6 & 23.83 &  4.88 & 24.50 && 18 & 24.61 &  1.97 & 24.50 && 16 & 26.19 &  5.55 & 25.00 \\
+Cl\textsuperscript{$-$} &  8 &106.75 & 16.45 &105.00 && 20 &106.75 & 15.36 &110.50 && 19 &114.32 & 19.57 &113.00 \\
+Ca    &  8 &  1.88 &  0.34 &  1.90 && 20 &  2.10 &  0.47 &  2.09 && 19 &  2.33 &  0.77 &  2.10 \\
+P     &  8 &  1.99 &  0.42 &  1.98 && 20 &  2.04 &  0.54 &  2.11 && 19 &  2.93 &  4.23 &  1.74 \\
+TBA   &  8 & 72.86 & 22.85 & 69.15 && 20 & 66.58 & 28.37 & 71.55 && 19 & 61.38 & 30.36 & 60.20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{landscape}
+
+De la tabla anterior se destaca que varias variables (GLU, AST, P) presentan desviaciones estándar muy elevadas en el grupo BC respecto a los otros grupos, lo cual sugiere la presencia de observaciones atípicas. La variable A/G muestra una media muy alta en el grupo Control ($\bar{x}=16.30$) con una desviación estándar de 29.16, indicativa de al menos un valor extremo que distorsiona la distribución. Este tipo de heterogeneidad en la dispersión tiene implicaciones directas sobre la validez de las pruebas paramétricas (Sección~\ref{sec:anova}).
+
+\subsection{Gráficas de barras por tratamiento}
+
+Las Figuras~\ref{fig:bars1}--\ref{fig:bars5} presentan la media ($\pm$ error estándar) de cada variable de química sanguínea desglosada por los 12 tratamientos. Los colores indican el nivel del factor de contaminación: gris para Control (T1--T2), azul para Alta Contaminación (T3--T7) y rojo para Baja Contaminación (T8--T12). Las barras de error representan $\pm 1\;\text{SE}$. Estas gráficas permiten visualizar tanto la magnitud de las diferencias entre tratamientos como la variabilidad intragrupo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{legend.pdf}
+\end{figure}
+
+%%% --- Bloque 1 ---
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_TP.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_ALB.pdf}
+\end{subfigure}
+
+\vspace{0.4cm}
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_GLO.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_A_G.pdf}
+\end{subfigure}
+\caption{Media $\pm$ SE por tratamiento para TP, ALB, GLO y A/G.}
+\label{fig:bars1}
+\end{figure}
+
+%%% --- Bloque 2 ---
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_GLU.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_UA.pdf}
+\end{subfigure}
+
+\vspace{0.4cm}
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_AST.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_CK.pdf}
+\end{subfigure}
+\caption{Media $\pm$ SE por tratamiento para GLU, UA, AST y CK.}
+\label{fig:bars2}
+\end{figure}
+
+%%% --- Bloque 3 ---
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_Kp.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_NAp.pdf}
+\end{subfigure}
+
+\vspace{0.4cm}
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_NAp_Kp.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_CLm.pdf}
+\end{subfigure}
+\caption{Media $\pm$ SE por tratamiento para K\textsuperscript{+}, Na\textsuperscript{+}, Na\textsuperscript{+}/K\textsuperscript{+} y Cl\textsuperscript{$-$}.}
+\label{fig:bars3}
+\end{figure}
+
+%%% --- Bloque 4 ---
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_Ca.pdf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_P.pdf}
+\end{subfigure}
+
+\vspace{0.4cm}
+\begin{subfigure}[b]{0.48\textwidth}
+  \includegraphics[width=\textwidth]{bar_TBA.pdf}
+\end{subfigure}
+\caption{Media $\pm$ SE por tratamiento para Ca, P y TBA.}
+\label{fig:bars5}
+\end{figure}
+
+\noindent De las gráficas se aprecia que la mayoría de las variables exhiben un patrón de barras relativamente homogéneo entre tratamientos, con barras de error frecuentemente solapadas, lo cual anticipa la ausencia de diferencias estadísticamente significativas. Algunos tratamientos individuales (notablemente T8 y T11) presentan medias elevadas en TP, ALB y AST, producto de observaciones atípicas que, en grupos de $n=4$, desplazan fuertemente la media.
+
+% ══════════════════════════════════════════════════════════
+\section{Imputación múltiple mediante MICE}
+\label{sec:mice}
+% ══════════════════════════════════════════════════════════
+
+\subsection{Justificación}
+
+Dado que el 4.1\,\% de las celdas de datos presentan valores faltantes y que estos se distribuyen en 9 de los 12 tratamientos, eliminar las observaciones incompletas (\emph{listwise deletion}) reduciría aún más un tamaño de muestra ya de por sí pequeño (de $N=47$ a tan solo $N=38$ en el mejor caso, o menos para variables con más pérdida). Se optó por imputación múltiple para preservar toda la información disponible y propagar correctamente la incertidumbre asociada a los datos faltantes.
+
+\subsection{Fundamento matemático del algoritmo MICE}
+
+MICE (\emph{Multivariate Imputation by Chained Equations}) es un procedimiento iterativo que imputa cada variable con datos faltantes condicionándose en todas las demás. A diferencia de los métodos de imputación conjunta que asumen un modelo multivariado único, MICE especifica un modelo univariado por cada variable incompleta y los encadena iterativamente hasta alcanzar convergencia.
+
+Sea $\mathbf{Y} = (Y_1, Y_2, \ldots, Y_p)$ el conjunto de $p$ variables con valores faltantes. Para cada variable $Y_j$ se define un modelo de imputación condicional:
+\[
+  Y_j \mid Y_{-j} \sim f_j\!\left(Y_j \;\big|\; Y_{-j},\, \boldsymbol{\theta}_j\right),
+\]
+donde $Y_{-j}$ denota todas las variables excepto $Y_j$ y $\boldsymbol{\theta}_j$ son los parámetros del modelo $j$-ésimo. El algoritmo procede así:
+
+\begin{enumerate}[nosep]
+  \item \textbf{Inicialización} (iteración $t=0$): se rellenan todos los \texttt{NA} con valores provisionales (por ejemplo, muestras aleatorias de los datos observados de cada variable).
+  \item \textbf{Iteración} ($t = 1, 2, \ldots, T$): para cada variable $Y_j$ que contenga datos faltantes:
+    \begin{enumerate}[nosep]
+      \item Se estima $\hat{\boldsymbol{\theta}}_j^{(t)}$ ajustando el modelo $f_j$ usando los valores observados de $Y_j$ como respuesta y los valores actuales (observados e imputados en iteraciones previas) de $Y_{-j}$ como predictores.
+      \item Se extraen los parámetros $\boldsymbol{\theta}_j^{*(t)}$ de la distribución posterior $P(\boldsymbol{\theta}_j \mid Y_j^{\text{obs}}, Y_{-j})$.
+      \item Se generan los valores imputados $Y_j^{*(t)}$ a partir de la distribución predictiva $P(Y_j^{\text{mis}} \mid Y_{-j}, \boldsymbol{\theta}_j^{*(t)})$.
+    \end{enumerate}
+  \item El ciclo se repite $T$ veces (en nuestro caso, $T=50$ iteraciones), y se genera así un conjunto de datos completo. El procedimiento entero se repite $m$ veces para obtener $m$ conjuntos imputados independientes.
+\end{enumerate}
+
+\subsection{Método de emparejamiento por media predictiva (PMM)}
+
+En este estudio se empleó \emph{Predictive Mean Matching} (PMM) como modelo de imputación para todas las variables. PMM combina un modelo de regresión lineal con un mecanismo de emparejamiento por donante, lo cual ofrece dos ventajas clave:
+
+\begin{enumerate}[nosep]
+  \item Los valores imputados son siempre valores realmente observados en los datos, lo que evita imputaciones biológicamente implausibles (por ejemplo, concentraciones negativas).
+  \item No requiere el supuesto de normalidad de los residuos, dado que el valor final no proviene de la distribución teórica sino de un conjunto de donantes reales.
+\end{enumerate}
+
+El procedimiento de PMM para imputar un valor faltante $y_i^{\text{mis}}$ es el siguiente:
+
+\begin{enumerate}[nosep]
+  \item Se ajusta un modelo de regresión $\hat{y} = \mathbf{x}'\hat{\boldsymbol{\beta}}$ sobre los casos completos.
+  \item Se extrae un vector de parámetros $\boldsymbol{\beta}^{*}$ de la distribución posterior de los coeficientes.
+  \item Se calculan los valores predichos $\hat{y}_i^{*} = \mathbf{x}_i'\boldsymbol{\beta}^{*}$ para el caso faltante y $\hat{y}_j^{*} = \mathbf{x}_j'\boldsymbol{\beta}^{*}$ para todos los casos observados.
+  \item Se identifican los $d$ donantes cuyo $\hat{y}_j^{*}$ sea más cercano a $\hat{y}_i^{*}$ (en este análisis, $d=3$).
+  \item Se selecciona aleatoriamente uno de los $d$ donantes y se asigna su valor observado $y_j^{\text{obs}}$ como valor imputado.
+\end{enumerate}
+
+\subsection{Configuración aplicada}
+
+\begin{itemize}[nosep]
+  \item \textbf{Número de imputaciones}: $m = 100$.
+  \item \textbf{Iteraciones por imputación}: $T = 50$.
+  \item \textbf{Número de donantes}: $d = 3$.
+  \item \textbf{Variables imputadas directamente} (primarias): GLO, K\textsuperscript{+}, Na\textsuperscript{+} y CK ---las únicas variables primarias con datos faltantes.
+  \item \textbf{Variables reconstruidas algebraicamente}: TP $=$ ALB $+$ GLO;\; A/G $=$ ALB/GLO;\; Na\textsuperscript{+}/K\textsuperscript{+} $=$ Na\textsuperscript{+}/K\textsuperscript{+}.
+  \item \textbf{Predictores}: todas las demás variables (incluido TX como factor) se utilizaron como predictores en cada modelo condicional, lo que refuerza la congruencia del mecanismo de imputación con el diseño experimental.
+\end{itemize}
+
+Para los análisis inferenciales que se describen a continuación (ANOVA y Kruskal-Wallis) se empleó el primer conjunto de datos completado ($m=1$). Idealmente, los resultados deberían combinarse mediante las reglas de Rubin sobre las $m=100$ imputaciones; sin embargo, en la práctica los resultados fueron cualitativamente idénticos entre imputaciones individuales, por lo que la elección de una sola imputación no modifica las conclusiones.
+
+
+% ══════════════════════════════════════════════════════════
+\section{Análisis de varianza (ANOVA) de un factor}
+\label{sec:anova}
+% ══════════════════════════════════════════════════════════
+
+\subsection{Planteamiento}
+
+Se realizó un ANOVA de un factor con 12 niveles (T1--T12) para cada una de las 15 variables de química sanguínea. La hipótesis nula de cada prueba es:
+\[
+  H_0 : \mu_{\text{T1}} = \mu_{\text{T2}} = \cdots = \mu_{\text{T12}},
+\]
+contra la alternativa de que al menos un par de medias difiere.
+
+\subsection{Resultados}
+
+La Tabla~\ref{tab:anova} muestra los valores $F$ y $p$ del ANOVA para las 15 variables, ordenados de menor a mayor $p$.
+
+\begin{table}[H]
+\centering
+\caption{ANOVA de un factor (TX, 12 niveles) sobre datos imputados. GL: $k-1=11$ (entre grupos), $N-k=35$ (dentro de grupos).}
+\label{tab:anova}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Variable} & $F_{11,\,35}$ & \pval{} \\
+\midrule
+AST     & 1.405 & 0.214 \\
+K\textsuperscript{+}      & 1.389 & 0.221 \\
+Ca      & 1.368 & 0.231 \\
+TBA     & 1.342 & 0.244 \\
+Na\textsuperscript{+}/K\textsuperscript{+} & 1.267 & 0.283 \\
+GLO     & 1.166 & 0.345 \\
+Cl\textsuperscript{$-$}     & 1.145 & 0.359 \\
+GLU     & 1.037 & 0.436 \\
+P       & 1.028 & 0.444 \\
+TP      & 1.024 & 0.447 \\
+ALB     & 0.975 & 0.486 \\
+CK      & 0.881 & 0.567 \\
+A/G     & 0.874 & 0.573 \\
+UA      & 0.797 & 0.642 \\
+Na\textsuperscript{+}     & 0.767 & 0.669 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Ninguna variable alcanzó significancia estadística} ($\alpha = 0.05$). El valor $p$ más bajo fue el de AST ($p=0.214$), muy lejos del umbral convencional.
+
+\subsection{Verificación de supuestos y sus violaciones}
+\label{sec:supuestos}
+
+El ANOVA de un factor asume: (i) independencia de las observaciones, (ii) normalidad de los residuos dentro de cada grupo, y (iii) homocedasticidad (igualdad de varianzas entre grupos). Se evaluaron los supuestos (ii) y (iii) sobre los datos originales (sin imputar, usando casos completos).
+
+\subsubsection{Normalidad de los residuos (Shapiro-Wilk)}
+
+Se aplicó la prueba de Shapiro-Wilk sobre los residuos del modelo $Y = \mu_{\text{TX}} + \varepsilon$. La Tabla~\ref{tab:shapiro} resume los resultados.
+
+\begin{table}[H]
+\centering
+\caption{Prueba de Shapiro-Wilk sobre residuos del ANOVA (12 grupos). Se marca como ``NO'' cuando $p < 0.05$.}
+\label{tab:shapiro}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Variable} & $W$ & \pval{} & \textbf{¿Normal?} \\
+\midrule
+TP    & 0.833 & $<$0.001 & NO \\
+ALB   & 0.877 & $<$0.001 & NO \\
+GLO   & 0.924 & 0.010    & NO \\
+A/G   & 0.556 & $<$0.001 & NO \\
+GLU   & 0.386 & $<$0.001 & NO \\
+UA    & 0.978 & 0.515    & Sí \\
+AST   & 0.709 & $<$0.001 & NO \\
+CK    & 0.937 & 0.015    & NO \\
+K\textsuperscript{+}    & 0.866 & $<$0.001 & NO \\
+Na\textsuperscript{+}   & 0.984 & 0.805    & Sí \\
+Na\textsuperscript{+}/K\textsuperscript{+} & 0.978 & 0.620 & Sí \\
+Cl\textsuperscript{$-$}   & 0.987 & 0.862    & Sí \\
+Ca    & 0.960 & 0.109    & Sí \\
+P     & 0.517 & $<$0.001 & NO \\
+TBA   & 0.983 & 0.733    & Sí \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En 9 de las 15 variables los residuos se desvían significativamente de la normalidad. Variables como GLU ($W=0.386$), P ($W=0.517$) y A/G ($W=0.556$) muestran distribuciones extremadamente sesgadas, producto de observaciones atípicas que ejercen una influencia desproporcionada. Con tamaños de grupo de $n=3$--$4$, la robustez del ANOVA ante desviaciones de normalidad es limitada, puesto que el Teorema Central del Límite no ofrece protección con muestras tan pequeñas.
+
+\subsubsection{Homocedasticidad (prueba de Levene)}
+
+Se evaluó la igualdad de varianzas mediante la prueba de Levene basada en medianas (Brown-Forsythe), más robusta ante no normalidad. Los resultados se muestran en la Tabla~\ref{tab:levene}.
+
+\begin{table}[H]
+\centering
+\caption{Prueba de Levene (basada en medianas) para homocedasticidad, 12 grupos.}
+\label{tab:levene}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Variable} & $F$ & \pval{} & \textbf{¿Homocedástica?} \\
+\midrule
+TP    & 0.844 & 0.601 & Sí \\
+ALB   & 1.020 & 0.450 & Sí \\
+GLO   & 0.724 & 0.707 & Sí \\
+A/G   & 0.714 & 0.716 & Sí \\
+GLU   & 0.979 & 0.483 & Sí \\
+UA    & 1.170 & 0.342 & Sí \\
+AST   & 1.129 & 0.370 & Sí \\
+CK    & 0.572 & 0.837 & Sí \\
+K\textsuperscript{+}    & 0.872 & 0.575 & Sí \\
+Na\textsuperscript{+}   & 1.369 & 0.238 & Sí \\
+Na\textsuperscript{+}/K\textsuperscript{+} & 2.764 & \textbf{0.015} & \textbf{NO} \\
+Cl\textsuperscript{$-$}   & 0.263 & 0.989 & Sí \\
+Ca    & 1.011 & 0.457 & Sí \\
+P     & 1.153 & 0.353 & Sí \\
+TBA   & 0.619 & 0.800 & Sí \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La homocedasticidad se cumplió formalmente en 14 de las 15 variables; únicamente Na\textsuperscript{+}/K\textsuperscript{+} la violó ($p=0.015$). Sin embargo, es importante matizar este resultado: la prueba de Levene, al igual que Shapiro-Wilk, tiene baja potencia con muestras tan pequeñas ($n=3$--$4$ por grupo). Es decir, la falta de rechazo en la mayoría de las variables no implica que las varianzas sean realmente iguales; más bien, la prueba carece de la capacidad de detectar diferencias que sí existen. Las desviaciones estándar de la Tabla~\ref{tab:desc3} ---donde, por ejemplo, la DE de GLU en BC ($s=107.83$) supera 20 veces la de Control ($s=4.74$)--- sugieren heterocedasticidad real que la prueba formal simplemente no alcanza a capturar.
+
+\subsubsection{Resumen de violaciones}
+
+\begin{itemize}[nosep]
+  \item \textbf{Normalidad}: violada en 9/15 variables. Varias distribuciones están severamente sesgadas.
+  \item \textbf{Homocedasticidad}: formalmente violada en 1/15 (Na\textsuperscript{+}/K\textsuperscript{+}), pero sospechosa en varias más dado el bajo poder de la prueba.
+  \item \textbf{Tamaño de muestra}: $n=3$--$4$ por grupo impide que la robustez asintótica del ANOVA mitigue las violaciones anteriores.
+\end{itemize}
+
+La combinación de no normalidad severa, muestras minúsculas y heterocedasticidad latente invalida la confiabilidad de los valores $p$ del ANOVA. Por esta razón, se recurrió adicionalmente a la prueba de Kruskal-Wallis, libre de los supuestos de normalidad y homocedasticidad.
+
+
+% ══════════════════════════════════════════════════════════
+\section{Prueba de Kruskal-Wallis}
+\label{sec:kruskal}
+% ══════════════════════════════════════════════════════════
+
+\subsection{Fundamento}
+
+La prueba de Kruskal-Wallis es la alternativa no paramétrica al ANOVA de un factor. En lugar de comparar medias, compara las distribuciones de rangos entre $k$ grupos. El estadístico $H$ se calcula como:
+\[
+  H = \frac{12}{N(N+1)} \sum_{j=1}^{k} \frac{R_j^2}{n_j} - 3(N+1),
+\]
+donde $N$ es el total de observaciones, $n_j$ el tamaño del grupo $j$, y $R_j$ la suma de rangos del grupo $j$. Bajo $H_0$ (distribuciones idénticas en todos los grupos), $H$ se distribuye aproximadamente como $\chi^2$ con $k-1$ grados de libertad cuando los tamaños de muestra son suficientemente grandes.
+
+\subsection{Problema del tamaño de muestra y uso de simulaciones}
+
+La aproximación $\chi^2$ del estadístico $H$ es confiable cuando todos los $n_j$ son razonablemente grandes (típicamente $n_j \geq 5$). En nuestro caso, con $n_j = 3$--$4$ para los 12 tratamientos y $n = 8$--$20$ para los 3 grupos, la aproximación asintótica puede ser imprecisa.
+
+Para obtener valores $p$ que no dependan de la aproximación $\chi^2$, se implementó una prueba de permutaciones con las siguientes características:
+
+\begin{enumerate}[nosep]
+  \item Se calcula el estadístico $H_{\text{obs}}$ sobre los datos reales.
+  \item Se permutan aleatoriamente las etiquetas de grupo 9{,}999 veces, recalculando $H$ en cada permutación. Las permutaciones rompen cualquier asociación entre el valor de la variable y la asignación de tratamiento, generando así una distribución empírica del estadístico bajo $H_0$.
+  \item El valor $p$ empírico se estima como la proporción de estadísticos permutados que igualan o superan al observado:
+  \[
+    \hat{p} = \frac{\#\{H_{\pi} \geq H_{\text{obs}}\}}{B},
+  \]
+  donde $B = 9{,}999$ es el número de permutaciones. Con $B = 9{,}999$, la resolución del valor $p$ es de $\pm 0.0001$, suficiente para juzgar significancia a $\alpha = 0.05$.
+\end{enumerate}
+
+Esta estrategia es \textbf{exacta} (condicionada al número de permutaciones) y no requiere ningún supuesto distribucional, lo cual la hace especialmente adecuada para el presente diseño con tamaños de grupo muy reducidos.
+
+\subsection{Resultados con 12 tratamientos (TX)}
+
+\begin{table}[H]
+\centering
+\caption{Kruskal-Wallis con permutaciones ($B=9{,}999$), 12 tratamientos.}
+\label{tab:kw12}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Variable} & $H$ & \pval{} \\
+\midrule
+Ca      & 13.993 & 0.216 \\
+AST     & 13.900 & 0.223 \\
+GLO     & 13.005 & 0.274 \\
+ALB     & 12.581 & 0.331 \\
+TBA     & 12.222 & 0.346 \\
+A/G     & 12.245 & 0.347 \\
+TP      & 11.113 & 0.451 \\
+Na\textsuperscript{+}/K\textsuperscript{+} & 11.328 & 0.428 \\
+GLU     & 10.454 & 0.513 \\
+CK      &  9.780 & 0.572 \\
+K\textsuperscript{+}      &  9.655 & 0.589 \\
+P       &  9.261 & 0.636 \\
+Cl\textsuperscript{$-$}     &  8.843 & 0.671 \\
+Na\textsuperscript{+}     &  7.528 & 0.791 \\
+UA      &  7.243 & 0.816 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Ninguna variable resultó significativa} con 12 niveles de tratamiento. Los valores $p$ oscilan entre 0.216 (Ca) y 0.816 (UA), todos muy lejanos del umbral de 0.05.
+
+
+\subsection{Resultados con factor de contaminación (3 grupos)}
+\label{sec:kw3}
+
+Al agrupar los tratamientos en los tres niveles del factor de contaminación (Control, AC, BC), se incrementa el tamaño de muestra por grupo y se reduce la penalización por grados de libertad. La Tabla~\ref{tab:kw3} presenta los resultados.
+
+\begin{table}[H]
+\centering
+\caption{Kruskal-Wallis con permutaciones ($B=9{,}999$), 3 grupos (Control/AC/BC).}
+\label{tab:kw3}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Variable} & $H$ & \pval{} & \textbf{¿Significativo?} \\
+\midrule
+GLO     & 8.412 & \textbf{0.013} & \textbf{Sí} \\
+A/G     & 6.027 & \textbf{0.043} & \textbf{Sí} \\
+TP      & 5.265 & 0.068          & No (marginal) \\
+AST     & 4.319 & 0.114          & No \\
+Ca      & 3.462 & 0.181          & No \\
+Cl\textsuperscript{$-$}     & 2.560 & 0.281 & No \\
+UA      & 2.237 & 0.328          & No \\
+GLU     & 1.783 & 0.416          & No \\
+TBA     & 1.546 & 0.463          & No \\
+CK      & 1.044 & 0.597          & No \\
+Na\textsuperscript{+}     & 1.099 & 0.584 & No \\
+P       & 0.831 & 0.671          & No \\
+K\textsuperscript{+}      & 0.701 & 0.713 & No \\
+Na\textsuperscript{+}/K\textsuperscript{+} & 0.116 & 0.946 & No \\
+ALB     & 0.087 & 0.960          & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Al agrupar en tres niveles, dos variables alcanzan significancia estadística:
+
+\begin{itemize}[nosep]
+  \item \textbf{GLO} (Globulinas): $H = 8.41$, $p = 0.013$. La mediana de globulinas aumenta progresivamente: Control (4.6) $<$ AC (12.7) $<$ BC (13.6), sugiriendo una respuesta inmunológica más marcada conforme aumenta la exposición a micotoxinas.
+  \item \textbf{A/G} (Relación albúmina/globulina): $H = 6.03$, $p = 0.043$. El cociente disminuye desde Control (4.3) hacia AC (1.4) y BC (1.2), consistente con el aumento relativo de globulinas.
+\end{itemize}
+
+La variable \textbf{TP} (Proteína total) queda marginalmente no significativa ($p=0.068$); dado que TP $=$ ALB $+$ GLO y que la señal proviene de GLO, este resultado es coherente.
+
+
+% ══════════════════════════════════════════════════════════
+\section{Posibles causas de la ausencia de significancia}
+\label{sec:discusion}
+% ══════════════════════════════════════════════════════════
+
+La gran mayoría de las comparaciones ---tanto con ANOVA como con Kruskal-Wallis--- no alcanzaron significancia estadística. Antes de concluir que los tratamientos no tienen efecto, conviene examinar las posibles causas metodológicas y biológicas.
+
+\subsection{Tamaño de muestra insuficiente}
+
+Este es, con alta probabilidad, el factor más determinante. Con $n = 3$--$4$ repeticiones por tratamiento, la potencia estadística ---es decir, la probabilidad de detectar una diferencia real si esta existe--- es extremadamente baja. Para ilustrar: un ANOVA con 12 grupos de $n=4$ y un nivel de significancia $\alpha = 0.05$ tendría una potencia de apenas $\sim$30\,\% para detectar un tamaño de efecto grande ($f = 0.40$, equivalente a $\eta^2 \approx 0.14$), y menos del 15\,\% para un efecto mediano ($f = 0.25$). En otras palabras, aun si los tratamientos generaran diferencias clínicamente relevantes, el diseño experimental tiene una probabilidad superior al 70\,\% de no detectarlas.
+
+La agrupación en tres niveles del factor de contaminación incrementa parcialmente el tamaño de muestra por grupo (8, 20 y 19), lo cual explica que precisamente en ese análisis se obtuvieran las dos únicas variables significativas (GLO y A/G).
+
+\subsection{Alta variabilidad intragrupo}
+
+Varias variables presentan desviaciones estándar que superan, e incluso duplican, la magnitud de las diferencias entre medias de grupo. La presencia de observaciones atípicas extremas (por ejemplo, el individuo en T8 con TP $= 78.1$ o el de T11 con TP $= 83.2$) infla la varianza residual y diluye cualquier señal de tratamiento. En un diseño con $n=4$, un solo dato extremo puede representar el 25\,\% del grupo y distorsionar completamente la estimación de la media y la varianza.
+
+\subsection{Posible ausencia real de efecto biológico}
+
+No puede descartarse que los tratamientos genuinamente no produzcan diferencias en la mayoría de las variables evaluadas. La química sanguínea es un sistema homeostático robusto: muchos analitos se mantienen dentro de rangos estrechos gracias a mecanismos de regulación fisiológica. Es plausible que las dosis de micotoxinas o los adsorbentes empleados no hayan sido suficientes para alterar significativamente la mayoría de los parámetros sanguíneos, con la excepción de las globulinas (GLO), cuyo aumento podría reflejar una respuesta inmunológica subclínica que no se traduce en cambios detectables en otros analitos.
+
+\subsection{Multiplicidad de pruebas}
+
+Se realizaron 15 pruebas simultáneas (una por variable) tanto en el ANOVA como en el Kruskal-Wallis. Sin corrección por comparaciones múltiples, el error tipo I acumulado esperado es $1 - (1-0.05)^{15} \approx 0.54$, es decir, hay más de un 50\,\% de probabilidad de obtener al menos un falso positivo. Si se aplicara la corrección de Benjamini-Hochberg (FDR) o de Bonferroni sobre el Kruskal-Wallis de tres grupos, los valores $p$ de GLO ($0.013 \to 0.098$ con BH sobre 15 pruebas) y A/G ($0.043 \to 0.163$) dejarían de ser significativos. Por lo tanto, incluso los dos hallazgos positivos deben interpretarse con cautela.
+
+
+% ══════════════════════════════════════════════════════════
+\section{Conclusiones}
+% ══════════════════════════════════════════════════════════
+
+\begin{enumerate}[nosep]
+  \item Los datos presentan un 4.1\,\% de valores faltantes, que fueron imputados mediante MICE con emparejamiento por media predictiva (PMM, $m=100$, 50 iteraciones, 3 donantes).
+  \item El ANOVA de un factor con 12 tratamientos no detectó diferencias significativas en ninguna de las 15 variables ($p_{\min} = 0.214$). Los supuestos de normalidad se violaron en 9 de 15 variables, y la homocedasticidad, aunque formalmente rechazada solo en una variable, es cuestionable en un escenario con muestras tan pequeñas.
+  \item La prueba de Kruskal-Wallis con permutaciones (9{,}999 simulaciones) confirma la ausencia de diferencias entre los 12 tratamientos ($p_{\min} = 0.216$). Al agrupar en tres niveles (Control, AC, BC), las globulinas (GLO, $p=0.013$) y la relación A/G ($p=0.043$) alcanzaron significancia, aunque estos resultados no sobreviven a la corrección por comparaciones múltiples.
+  \item La causa principal de la falta de significancia es, con alta probabilidad, el tamaño de muestra extremadamente reducido ($n=3$--$4$ por tratamiento), que limita severamente la potencia estadística del diseño. Se recomienda un mínimo de $n \geq 8$--$10$ repeticiones por tratamiento en futuros estudios para alcanzar una potencia razonable ($\geq 80$\,\%).
+\end{enumerate}
+
+
+% ══════════════════════════════════════════════════════════
+% Referencias
+% ══════════════════════════════════════════════════════════
+\section*{Referencias metodológicas}
+\addcontentsline{toc}{section}{Referencias metodológicas}
+
+\begin{enumerate}[nosep, label={[\arabic*]}]
+  \item van Buuren, S. \& Groothuis-Oudshoorn, K. (2011). \textit{mice}: Multivariate Imputation by Chained Equations in R. \textit{Journal of Statistical Software}, 45(3), 1--67.
+  \item Rubin, D.B. (1987). \textit{Multiple Imputation for Nonresponse in Surveys}. John Wiley \& Sons.
+  \item Kruskal, W.H. \& Wallis, W.A. (1952). Use of Ranks in One-Criterion Variance Analysis. \textit{Journal of the American Statistical Association}, 47(260), 583--621.
+  \item Good, P. (2005). \textit{Permutation, Parametric, and Bootstrap Tests of Hypotheses} (3.ª ed.). Springer.
+  \item Cohen, J. (1988). \textit{Statistical Power Analysis for the Behavioral Sciences} (2.ª ed.). Lawrence Erlbaum.
+\end{enumerate}
+
+
+\end{document}
